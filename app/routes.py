@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from sqlalchemy import func, or_
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
@@ -388,7 +388,7 @@ def reverse_transaction(
 @router.get("/clients/{client_ref}/summary/monthly")
 def monthly_client_summary(
     client_ref: str,
-    year: int = Query(ge=2000, le=9999),
+    year: int = Query(ge=2000, le=9998),
     month: int = Query(ge=1, le=12),
     firm: Firm = Depends(get_firm),
     db: Session = Depends(get_db),
