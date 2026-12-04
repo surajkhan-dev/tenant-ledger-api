@@ -4,7 +4,8 @@
 - Chosen: historical balances use immutable dated entries; reversals append linked compensating entries instead of editing or deleting history.
 - Chosen: transfers are one immutable entry that debits the source and credits the destination; audit events are committed with ledger changes.
 - Chosen: firm-scoped endpoints and bounded pagination keep access narrow; SQLite is the simple local default and DATABASE_URL allows another SQLAlchemy database.
-- Skipped: monthly summaries because the one-hour scope prioritised transaction correctness and history; add indexed, currency-aware aggregation when reporting requirements are defined.
-- Skipped: limited-access support roles, rate limiting, suspicious-activity rules, and exports; these need explicit permissions, thresholds, and operational policy before safe implementation.
-- Risks: firm creation is unauthenticated for challenge onboarding; production needs controlled provisioning, key rotation, RBAC, rate limits, managed migrations, monitoring, and backups.
+- Implemented: firm-scoped monthly client summaries grouped by currency, with deposits, withdrawals, fees, transfer directions, net change, and transaction counts.
+- Implemented: read-only support lookup guarded by a separately configured SUPPORT_API_KEY and constant-time secret comparison; it returns only client reference, transaction count, and balances. This is a single shared support secret, not full per-agent RBAC.
+- Not implemented: rate limiting, suspicious-activity rules, and exports; these need explicit thresholds and operational policy.
+- Risks: firm creation is unauthenticated for challenge onboarding; support lookup uses one shared secret rather than per-agent RBAC. Production needs controlled provisioning, key rotation, individual support identities, rate limits, managed migrations, monitoring, and backups.
 - At 100x load: SQLite write contention, per-row bulk queries/commits, full-history balance scans, and offset pagination may bottleneck; use PostgreSQL, indexes, batched SQL, aggregate snapshots, cursor pagination, and load tests.
