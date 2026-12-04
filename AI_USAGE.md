@@ -3,12 +3,11 @@
 - Key prompts: design a multi-tenant ledger data model and FastAPI endpoint structure; review validation, transaction handling, tenant isolation, and API-key security.
 - Key prompts: draft pytest coverage and review bulk partial success, Decimal arithmetic, historical balances, transfers, reversals, audit events, and pagination.
 - AI output was treated as a proposal, not accepted blindly; implementation choices and generated changes were reviewed against the challenge requirements.
-- Corrected/rejected: kept the transfer representation explicit as one immutable ledger row affecting both client balances rather than claiming it is a two-posting double-entry journal.
-- Corrected/rejected: retained per-row commits for bulk import so a bad row does not roll back valid rows; rejected an all-or-nothing import approach.
+- Corrected/rejected: represented a transfer as one immutable row that affects both client balances; it is not described as a full double-entry journal.
+- Corrected/rejected: retained per-row bulk commits for partial success; rejected an all-or-nothing import approach.
 - Corrected/rejected: preserved original transactions and used linked compensating entries for reversals; rejected editing or deleting ledger history.
-- Verification: the initial 21-test suite was expanded with regression tests for pagination, malformed bulk rows, blank reversal references, and cross-firm reversal attempts.
-- GitHub Actions verifies the suite on Python 3.12; the latest recorded run passed all 26 tests.
-- In the follow-up review, ChatGPT identified and corrected the test-client dependency from the unrelated `httpx2` package to the supported `httpx` package.
-- Follow-up changes added firm/client/date and firm/counterparty/date indexes plus an audit pagination index, with regression tests for replayed bulk rows, future dates, and index declarations.
-- These follow-up changes have been committed separately; their CI result must be checked before claiming they pass.
-- The developer remains responsible for understanding, reviewing, and explaining the submitted implementation and trade-offs.
+- Follow-up review corrected the test dependency from the unrelated `httpx2` package to the supported `httpx` package.
+- Follow-up changes added firm/client/date, firm/counterparty/date, and audit pagination indexes, plus tests for bulk replay, future dates, and index declarations.
+- GitHub Actions passed the latest run on commit `4aab159`; the repository currently contains 29 pytest test functions.
+- AI assistance was also used to review the README, NOTES, and this disclosure; all stated trade-offs and verification claims are documented explicitly.
+- The developer must review and be able to explain every submitted line and design decision before the 15-minute walkthrough.
