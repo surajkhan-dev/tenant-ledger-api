@@ -519,3 +519,57 @@ def test_transaction_indexes_cover_firm_client_date_queries():
     assert "ix_transactions_firm_client_date" in transaction_indexes
     assert "ix_transactions_firm_counterparty_date" in transaction_indexes
     assert "ix_audit_logs_firm_id_id" in audit_indexes
+
+
+def test_monthly_summary_is_currency_aware_and_firm_scoped(client):
+    headers = setup_firm_and_client(client, "Monthly Summary Firm")
+    assert create_transaction(client, headers, transaction_data(
+        ref="MONTH-DEPOSIT", amount="120.50", date="2026-10-05T10:00:00"
+    )).status_code == 200
+    withdrawal = transaction_data(
+        ref="MONTH-WITHDRAWAL", amount="20.25", date="2026-10-15T10:00:00"
+    )
+    withdrawal["transaction_type"] = "withdrawal"
+    assert create_transaction(client, headers, withdrawal).status_code == 200
+    response = client.get(
+        "/api/clients/CLIENT001/summary/monthly",
+        params={"year": 2026, "month": 10}, headers=headers,
+    )
+    assert response.status_code == 200
+    inr = response.json()["currencies"]["INR"]
+    assert Decimal(str(inr["deposits"])) == Decimal("120.50")
+    assert Decimal(str(inr["withdrawals"])) == Decimal("20.25")
+    assert Decimal(str(inr["net_change"])) == Decimal("100.25")
+    assert inr["transaction_count"] == 2
+
+
+def test_monthly_summary_excludes_other_months(client):
+    headers = setup_firm_and_client(client, "Monthly Boundary Firm")
+    create_transaction(client, headers, transaction_data(
+        ref="OCT-TXN", date="2026-10-31T23:59:59"
+    ))
+    create_transaction(client, headers, transaction_data(
+        ref="NOV-TXN", date="2026-11-01T00:00:00"
+    ))
+    response = client.get(
+        "/api/clients/CLIENT001/summary/monthly",
+        params={"year": 2026, "month": 10}, headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["currencies"]["INR"]["transaction_count"] == 1
+
+
+def test_support_lookup_requires_separate_support_secret(client, monkeypatch):
+    headers = setup_firm_and_client(client, "Support Lookup Firm")
+    create_transaction(client, headers)
+    path = "/api/support/firms/1/clients/CLIENT001"
+    monkeypatch.setenv("SUPPORT_API_KEY", "support-secret-for-tests")
+    assert client.get(path).status_code == 403
+    assert client.get(path, headers={"X-Support-Key": "wrong"}).status_code == 403
+    response = client.get(
+        path, headers={"X-Support-Key": "support-secret-for-tests"}
+    )
+    assert response.status_code == 200
+    assert response.json()["client_ref"] == "CLIENT001"
+    assert response.json()["transaction_count"] == 1
+    assert "api_key" not in response.json()
