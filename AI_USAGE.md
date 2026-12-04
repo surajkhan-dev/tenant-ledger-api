@@ -8,6 +8,6 @@
 - Corrected/rejected: preserved original transactions and used linked compensating entries for reversals; rejected editing or deleting ledger history.
 - Follow-up review corrected the test dependency from the unrelated `httpx2` package to the supported `httpx` package.
 - Follow-up changes added firm/client/date, firm/counterparty/date, and audit pagination indexes, plus tests for bulk replay, future dates, and index declarations.
-- GitHub Actions passed on the latest reviewed commit `0f5d9c7`; the repository currently contains 29 pytest test functions.
+- GitHub Actions passed on commit `cf83dfa` before monthly-summary and support-lookup additions. Three focused tests were added for monthly totals, month boundaries, and support-secret enforcement; the new CI run must pass before these additions are considered verified.
 - AI assistance was also used to review the README, NOTES, and this disclosure; all stated trade-offs and verification claims are documented explicitly.
 - The developer must review and be able to explain every submitted line and design decision before the 15-minute walkthrough.
