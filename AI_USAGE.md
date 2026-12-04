@@ -8,4 +8,7 @@
 - Corrected/rejected: preserved original transactions and used linked compensating entries for reversals; rejected editing or deleting ledger history.
 - Verification: the initial 21-test suite was expanded with regression tests for pagination, malformed bulk rows, blank reversal references, and cross-firm reversal attempts.
 - GitHub Actions verifies the suite on Python 3.12; the latest recorded run passed all 26 tests.
+- In the follow-up review, ChatGPT identified and corrected the test-client dependency from the unrelated `httpx2` package to the supported `httpx` package.
+- Follow-up changes added firm/client/date and firm/counterparty/date indexes plus an audit pagination index, with regression tests for replayed bulk rows, future dates, and index declarations.
+- These follow-up changes have been committed separately; their CI result must be checked before claiming they pass.
 - The developer remains responsible for understanding, reviewing, and explaining the submitted implementation and trade-offs.
