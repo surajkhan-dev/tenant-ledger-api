@@ -4,6 +4,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     Numeric,
     String,
@@ -78,6 +79,18 @@ class Transaction(Base):
             "(transaction_type <> 'transfer' AND counterparty_client_ref IS NULL)",
             name="ck_transaction_counterparty",
         ),
+        Index(
+            "ix_transactions_firm_client_date",
+            "firm_id",
+            "client_ref",
+            "transaction_date",
+        ),
+        Index(
+            "ix_transactions_firm_counterparty_date",
+            "firm_id",
+            "counterparty_client_ref",
+            "transaction_date",
+        ),
     )
 
 
@@ -90,3 +103,7 @@ class AuditLog(Base):
     action = Column(String(50), nullable=False)
     details = Column(String(500))
     created_at = Column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        Index("ix_audit_logs_firm_id_id", "firm_id", "id"),
+    )
