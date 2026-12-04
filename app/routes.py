@@ -1,10 +1,11 @@
 import hashlib
+import os
 import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
@@ -381,6 +382,101 @@ def reverse_transaction(
         "message": "Transaction reversed successfully",
         "original_transaction": original.transaction_ref,
         "reversal_transaction": reversal.transaction_ref,
+    }
+
+
+@router.get("/clients/{client_ref}/summary/monthly")
+def monthly_client_summary(
+    client_ref: str,
+    year: int = Query(ge=2000, le=9999),
+    month: int = Query(ge=1, le=12),
+    firm: Firm = Depends(get_firm),
+    db: Session = Depends(get_db),
+):
+    """Return currency-aware monthly ledger movement totals for one firm client."""
+    ensure_client(db, firm.id, client_ref)
+    start = datetime(year, month, 1)
+    end = datetime(year + (month == 12), 1 if month == 12 else month + 1, 1)
+    rows = db.query(Transaction).filter(
+        Transaction.firm_id == firm.id,
+        or_(
+            Transaction.client_ref == client_ref,
+            Transaction.counterparty_client_ref == client_ref,
+        ),
+        Transaction.transaction_date >= start,
+        Transaction.transaction_date < end,
+    ).all()
+
+    summary = {}
+    for row in rows:
+        bucket = summary.setdefault(row.currency, {
+            "deposits": Decimal("0.00"),
+            "withdrawals": Decimal("0.00"),
+            "fees": Decimal("0.00"),
+            "transfers_in": Decimal("0.00"),
+            "transfers_out": Decimal("0.00"),
+            "net_change": Decimal("0.00"),
+            "transaction_count": 0,
+        })
+        bucket["transaction_count"] += 1
+        if row.transaction_type == "deposit" and row.client_ref == client_ref:
+            bucket["deposits"] += row.amount
+            bucket["net_change"] += row.amount
+        elif row.transaction_type == "withdrawal" and row.client_ref == client_ref:
+            bucket["withdrawals"] += row.amount
+            bucket["net_change"] -= row.amount
+        elif row.transaction_type == "fee" and row.client_ref == client_ref:
+            bucket["fees"] += row.amount
+            bucket["net_change"] -= row.amount
+        elif row.transaction_type == "transfer":
+            if row.client_ref == client_ref:
+                bucket["transfers_out"] += row.amount
+                bucket["net_change"] -= row.amount
+            elif row.counterparty_client_ref == client_ref:
+                bucket["transfers_in"] += row.amount
+                bucket["net_change"] += row.amount
+
+    return {
+        "client_ref": client_ref,
+        "period": f"{year:04d}-{month:02d}",
+        "currencies": summary,
+    }
+
+
+@router.get("/support/firms/{firm_id}/clients/{client_ref}")
+def restricted_support_lookup(
+    firm_id: int,
+    client_ref: str,
+    x_support_key: str | None = Header(default=None, alias="X-Support-Key"),
+    db: Session = Depends(get_db),
+):
+    """Restricted, read-only support lookup; requires a separately configured secret."""
+    configured_key = os.getenv("SUPPORT_API_KEY")
+    if not configured_key or not x_support_key or not secrets.compare_digest(
+        configured_key, x_support_key
+    ):
+        raise HTTPException(status_code=403, detail="Support access is not authorized")
+
+    client = db.query(Client).filter(
+        Client.firm_id == firm_id,
+        Client.client_ref == client_ref,
+    ).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+
+    transactions = db.query(Transaction).filter(
+        Transaction.firm_id == firm_id,
+        or_(
+            Transaction.client_ref == client_ref,
+            Transaction.counterparty_client_ref == client_ref,
+        ),
+    ).all()
+    balances = calculate_balances(transactions, client_ref)
+    return {
+        "firm_id": firm_id,
+        "client_ref": client_ref,
+        "transaction_count": len(transactions),
+        "balances": balances,
     }
 
 
