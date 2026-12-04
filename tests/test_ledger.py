@@ -479,3 +479,43 @@ def test_firm_cannot_reverse_another_firms_transaction(client):
         json={"reversal_ref": "CROSS-TENANT-REVERSAL"},
     )
     assert response.status_code == 404
+
+
+def test_bulk_reimport_is_idempotently_rejected(client):
+    headers = setup_firm_and_client(client, "Idempotent Bulk Firm")
+    row = transaction_data(ref="REPLAY-001", amount="125.00")
+
+    first = client.post(
+        "/api/transactions/bulk", headers=headers, json={"transactions": [row]}
+    )
+    replay = client.post(
+        "/api/transactions/bulk", headers=headers, json={"transactions": [row]}
+    )
+
+    assert first.status_code == replay.status_code == 200
+    assert first.json()["succeeded"] == 1
+    assert replay.json()["rejected"] == 1
+    assert replay.json()["results"][0]["reason"] == "Duplicate transaction"
+    ledger = client.get("/api/transactions", headers=headers)
+    assert len(ledger.json()) == 1
+
+
+def test_future_transaction_date_is_rejected(client):
+    headers = setup_firm_and_client(client, "Future Date Firm")
+    response = create_transaction(
+        client,
+        headers,
+        transaction_data(ref="FUTURE-001", date="2999-01-01T00:00:00"),
+    )
+    assert response.status_code == 422
+
+
+def test_transaction_indexes_cover_firm_client_date_queries():
+    from app.models import AuditLog, Transaction
+
+    transaction_indexes = {index.name for index in Transaction.__table__.indexes}
+    audit_indexes = {index.name for index in AuditLog.__table__.indexes}
+
+    assert "ix_transactions_firm_client_date" in transaction_indexes
+    assert "ix_transactions_firm_counterparty_date" in transaction_indexes
+    assert "ix_audit_logs_firm_id_id" in audit_indexes
